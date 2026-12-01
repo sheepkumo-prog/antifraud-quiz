@@ -543,7 +543,9 @@ function normalize(r){
     answer:r.answer, explain:r.explain||'',
     rounds: Array.isArray(r.rounds) ? r.rounds : (r.rounds ? JSON.parse(r.rounds) : null),
     media: (typeof r.media === 'string') ? JSON.parse(r.media) : (r.media || null),
-    approved_at: r.approved_at || null
+    approved_at: r.approved_at || null,
+    method: (r.source_method_id == null ? null : r.source_method_id),
+    tacticNo: (r.source_tactic_no == null ? null : r.source_tactic_no)
   };
 }
 
@@ -1217,9 +1219,69 @@ async function downloadCert(){
 }
 
 /* ---------------- 出題 ---------------- */
+/* ---------------- 避免相似題目（論文 3.3.5 節） ----------------
+   兩題視為「相似」：來自同一詐騙手法（source_method_id），或題幹文字的
+   中文雙字重疊程度（Dice 係數）達 SIMILAR_TEXT。
+   ‧ 後測前（累積練習未滿 POST_TEST_AT 題）：優先出未作答、且與已作答及本回合
+     已選題目都不相似的題目；題庫不夠時，依序放寬為「只避開同一條話術」、
+     「只避開做過的題目」，最後才允許重複。
+   ‧ 後測後：優先出未作答、且不是同一條話術的題目。
+   ---------------------------------------------------------------- */
+const SIMILAR_TEXT = 0.5;
+function itemText(q){
+  let t = (q.title || '') + (q.stem || '');
+  if(q.rounds && q.rounds[0]){
+    const r0 = q.rounds[0];
+    t += (r0.q || '') + JSON.stringify(r0.media || r0.chat || '');
+  }else if(q.media){
+    t += JSON.stringify(q.media);
+  }
+  return t.replace(/[^\u4e00-\u9fff]/g, '');
+}
+function bigrams(q){
+  if(q._bg) return q._bg;
+  const t = itemText(q), set = new Set();
+  for(let i = 0; i < t.length - 1; i++) set.add(t.substr(i, 2));
+  return (q._bg = set);
+}
+function textSim(a, b){
+  const A2 = bigrams(a), B2 = bigrams(b);
+  if(!A2.size || !B2.size) return 0;
+  let n = 0; A2.forEach(x => { if(B2.has(x)) n++; });
+  return 2 * n / (A2.size + B2.size);
+}
+function isSimilar(a, b, level){
+  if(a.id === b.id) return true;
+  if(a.method != null && a.method === b.method){
+    if(level === 'method') return true;
+    if(a.tacticNo != null && a.tacticNo === b.tacticNo) return true;
+  }
+  return level !== 'repeat' && textSim(a, b) >= SIMILAR_TEXT;
+}
+function pickDistinct(pool, n, keepOrder){
+  const seen = new Set(HIST.map(h => h.item_id));
+  const answered = BANK.filter(q => seen.has(q.id));
+  const unseen = pool.filter(q => !seen.has(q.id));
+  const cand = keepOrder ? unseen : shuffle(unseen.slice());
+  const levels = (A && A.post) ? ['tactic', 'repeat'] : ['method', 'tactic', 'repeat'];
+  const out = [];
+  for(const lv of levels){
+    for(const q of cand){
+      if(out.length >= n) break;
+      if(out.includes(q)) continue;
+      if(lv !== 'repeat' && answered.concat(out).some(r => isSimilar(q, r, lv))) continue;
+      out.push(q);
+    }
+  }
+  if(out.length < n){                       // 題庫中的新題目都做完了，才重複出題
+    shuffle(pool.filter(q => !out.includes(q))).slice(0, n - out.length).forEach(q => out.push(q));
+  }
+  return out;
+}
+
 async function startRound(type){
   const pool = BANK.filter(q=>q.type===type);
-  const picked = shuffle(pool.slice()).slice(0, CONFIG.perRound);
+  const picked = pickDistinct(pool, CONFIG.perRound, false);
   round = { type, items:picked, i:0, correct:0, sessionId:null };
   P.visits += 1;
   if(online){
@@ -1750,7 +1812,9 @@ function reviewHtml(){
 async function startReview(){
   const { wrong, fresh } = reviewPool();
   const picked = shuffle(wrong.slice()).slice(0, CONFIG.perRound);
-  fresh.slice(0, CONFIG.perRound - picked.length).forEach(q => picked.push(q));
+  if(picked.length < CONFIG.perRound){
+    pickDistinct(fresh, CONFIG.perRound - picked.length, true).forEach(q => { if(!picked.includes(q)) picked.push(q); });
+  }
   if(!picked.length) return home();
   round = { type:'review', items:shuffle(picked), i:0, correct:0, sessionId:null };
   P.visits += 1;
