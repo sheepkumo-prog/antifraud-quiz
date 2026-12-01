@@ -286,17 +286,17 @@ const SB_KEY = 'sb_publishable_Snv1OhdFcqkCehBz1DcRng_tmNacR9b';
 const CONFIG = {
   gain: 10, loss: -4, perRound: 5,
   tiers: [
-    // 十階等級，門檻間距逐級遞增 30、40、50…；不再依等級解鎖題型
-    { name:'防詐鐵牌', min:0   },
-    { name:'防詐銅牌', min:30  },
-    { name:'防詐銀牌', min:70  },
-    { name:'防詐金牌', min:120 },
-    { name:'防詐白金', min:180 },
-    { name:'防詐翡翠', min:250 },
-    { name:'防詐鑽石', min:330 },
-    { name:'防詐大師', min:420 },
-    { name:'防詐宗師', min:520 },
-    { name:'防詐菁英', min:630 }
+    // 十階等級，門檻間距逐級遞增 60、80、100…（試用回饋升級過快，由 30 起調高為 60 起）；不再依等級解鎖題型
+    { name:'防詐鐵牌', min:0 },
+    { name:'防詐銅牌', min:60 },
+    { name:'防詐銀牌', min:140 },
+    { name:'防詐金牌', min:240 },
+    { name:'防詐白金', min:360 },
+    { name:'防詐翡翠', min:500 },
+    { name:'防詐鑽石', min:660 },
+    { name:'防詐大師', min:840 },
+    { name:'防詐宗師', min:1040 },
+    { name:'防詐菁英', min:1260 }
   ]
 };
 const TYPE_NAME = { tf:'是非選擇題', trap:'陷阱題', sim:'情境模擬題' };
@@ -311,10 +311,10 @@ const NEWS_FREQS  = ['從未','很少','有時','經常','幾乎每天','不願�
 /* =========================================================================
    前後測工具
    ------------------------------------------------------------------------
-   ‧ 辨識測驗：A 卷用於前測、B 卷用於後測，兩卷為平行版本（題材對應、
+   ‧ 辨識測驗：前測隨機分派 A 或 B 卷，後測使用另一卷，追蹤測驗沿用前測題本；兩卷為平行版本（題材對應、
      情境類型分布相同、難度相當）。測驗過程不提供正確答案與解析，
      以免前測本身成為介入而污染後測。
-   ‧ 自我效能與受騙易感性量表題目取自 Chung & Yeung[9] 附錄。
+   ‧ 自我效能與受騙易感性量表題目取自 Chung & Yeung[10] 附錄。
      受騙易感性第 3 題為反向計分（於資料分析階段處理）。
    ‧ 使用者感受問卷五構面各兩題，末題為操弄檢核。
    ========================================================================= */
@@ -437,7 +437,7 @@ function lsGet(){ try{ return JSON.parse(localStorage.getItem(LKEY)) || null; }c
 function lsSet(o){ try{ localStorage.setItem(LKEY, JSON.stringify(o)); }catch(e){} }
 
 /* ---------------- 啟動 ---------------- */
-boot();
+setTimeout(boot, 0);   // 等整份程式碼載入完（含 FALLBACK_BANK 等常數）再啟動
 
 async function boot(){
   try{
@@ -660,7 +660,7 @@ function renderProgress(){
   const bar = document.getElementById('pBar');
   if(next){
     const base = CONFIG.tiers[P.tier_idx].min;
-    bar.style.width = Math.min(100, Math.round((P.score-base)/(next.min-base)*100)) + '%';
+    bar.style.width = Math.max(0, Math.min(100, Math.round((P.score-base)/(next.min-base)*100))) + '%';
     document.getElementById('pNext').textContent = '距離「'+next.name+'」還差 '+(next.min-P.score)+' 分';
   }else{
     bar.style.width='100%';
@@ -782,7 +782,6 @@ function home(){
     <div class="card">
       <h2>等級與徽章</h2>
       <table class="tiertable"><tr><th>徽章</th><th>等級</th><th>門檻</th><th>狀態</th></tr>${rows}</table>
-      <p class="muted">門檻分數為暫定值，正式施測前須依前導測試結果校準。</p>
     </div>
 
     ${reviewer ? `
@@ -1548,13 +1547,13 @@ function toggleAnim(){ Circuit.toggle(); }
 /* ---------------- 離線備援題庫（連不上資料庫時使用） ---------------- */
 const FALLBACK_BANK = [
   { id:'tf-001', type:'tf', scenario:'社會系統的信賴', level:1,
-    stem:'接到自稱檢察官的電話，說你的帳戶涉及洗錢，要求把存款匯到「監管帳戶」以證明清白。這通電話最可能是什麼？',
-    options:['真的檢警辦案，應該配合','詐騙電話，檢警不會要求匯款到任何帳戶','要先匯一部分試試看對方是否可信'],
-    answer:1, explain:'檢警機關不會用電話辦案，也沒有「監管帳戶」這種東西。凡是要求匯款、交付存摺或提款卡的，一律是詐騙。可撥 165 查證。' },
+    stem:'接到自稱檢察官的電話，說你的帳戶涉及洗錢，要求把存款匯到「監管帳戶」以證明清白。這是詐騙嗎？',
+    options:['是詐騙','不是詐騙'],
+    answer:0, explain:'檢警機關不會用電話辦案，也沒有「監管帳戶」這種東西。凡是要求匯款、交付存摺或提款卡的，一律是詐騙。可撥 165 查證。' },
   { id:'tf-002', type:'tf', scenario:'誘之以利', level:1,
-    stem:'網路上看到「保證獲利、穩賺不賠」的投資方案，這樣的說法代表什麼？',
-    options:['對方對自己的操作很有信心','正常的投資商品都會有這種保證','違反投資的基本原則，幾乎可以確定是詐騙'],
-    answer:2, explain:'任何投資都有風險，合法金融機構依法不得保證獲利。看到「穩賺不賠」「保本高報酬」就該停下來。' }
+    stem:'網路上看到「保證獲利、穩賺不賠」的投資方案，邀你加入。這是詐騙嗎？',
+    options:['是詐騙','不是詐騙'],
+    answer:0, explain:'任何投資都有風險，合法金融機構依法不得保證獲利。看到「穩賺不賠」「保本高報酬」就該停下來。' }
 ];
 
 /* =========================================================================
@@ -1910,58 +1909,142 @@ async function leaveRound(){
 }
 
 /* =========================================================================
-   等級徽章（SVG）：多邊形外框隨等級增加邊數，顏色依段位名稱變化，
-   中央為皇冠與等級數字；尚未取得的等級以灰階顯示。
+   等級徽章（SVG）：金屬質感獎章。外框邊數隨等級增加，金屬色依段位名稱變化，
+   中央為深色琺瑯面、皇冠、等級數字與星號，後方附緞帶；第 6 級起逐級增加桂冠、星號、綬帶與光芒；
+   尚未取得的等級以灰階顯示。
    ========================================================================= */
-var TIER_COLORS = [   // [主色, 亮色, 外框色]
-  ['#5b6169', '#a3a9b1', '#8d939b'],   // 鐵牌
-  ['#a8622b', '#e6a46d', '#c98a55'],   // 銅牌
-  ['#7d8ea3', '#e4ecf5', '#b9c6d6'],   // 銀牌
-  ['#d9951c', '#ffd863', '#e8b54a'],   // 金牌
-  ['#1f9e93', '#8fe8dc', '#6fcfc4'],   // 白金
-  ['#12924a', '#6fe3a3', '#4cc584'],   // 翡翠
-  ['#2f6fe0', '#a9cbff', '#7aa8f5'],   // 鑽石
-  ['#7c3aed', '#d4bcff', '#a98af2'],   // 大師
-  ['#d1252f', '#ff9a9a', '#ef6b6b'],   // 宗師
-  ['#f2a20c', '#5fd4ff', '#ffd36b']    // 菁英（金與天藍）
+var TIER_COLORS = [   // [暗部, 亮部, 中間色, 緞帶色]
+  ['#3d434a', '#e3e7ec', '#8d949c', '#2f3a46'],   // 鐵牌
+  ['#6e3514', '#ffd2a6', '#c07a3e', '#7a1f14'],   // 銅牌
+  ['#56606e', '#ffffff', '#b8c3cf', '#1f3d6b'],   // 銀牌
+  ['#8a5a00', '#fff3b0', '#e0a820', '#b3121f'],   // 金牌
+  ['#4d6470', '#f4fbff', '#b9d2dc', '#0f5f68'],   // 白金
+  ['#0b5c34', '#c9ffe2', '#36b874', '#0a4a2a'],   // 翡翠
+  ['#1a3f8f', '#e6f1ff', '#6fa1f2', '#152f7a'],   // 鑽石
+  ['#4a1d8f', '#f0e4ff', '#9b6cf0', '#3b1078'],   // 大師
+  ['#7d0f17', '#ffd4d4', '#e2434c', '#5c0a10'],   // 宗師
+  ['#8a5a00', '#fff6c2', '#f2b21c', '#0d4f86']    // 菁英（金框配藍緞帶）
 ];
 var TIER_SIDES = [6, 6, 6, 7, 7, 8, 8, 9, 10, 12];
+/* 第 6 至 10 級逐級增加裝飾：桂冠由短漸長，第 8 級起加星，第 9 級起加綬帶，第 10 級加光芒 */
+var TIER_DECO = [
+  null, null, null, null, null,
+  { s:.84, span:55 },
+  { s:.82, span:85 },
+  { s:.80, span:110, stars:3 },
+  { s:.78, span:130, stars:3, banner:'宗師' },
+  { s:.76, span:145, stars:5, banner:'菁英', rays:true }
+];
 var badgeSeq = 0;
 function badgeSVG(idx, earned, size){
   const c = TIER_COLORS[idx] || TIER_COLORS[0], n = TIER_SIDES[idx] || 6, id = 'bg' + (++badgeSeq);
-  const poly = (r, cx = 60, cy = 56) => Array.from({ length:n }, (_, k) => {
+  const CX = 60, CY = 52;
+  const poly = (r) => Array.from({ length:n }, (_, k) => {
     const a = -Math.PI / 2 + k * 2 * Math.PI / n;
-    return (cx + r * Math.cos(a)).toFixed(1) + ',' + (cy + r * Math.sin(a)).toFixed(1);
+    return (CX + r * Math.cos(a)).toFixed(1) + ',' + (CY + r * Math.sin(a)).toFixed(1);
   }).join(' ');
-  const shade = (hex, k) => '#' + [1, 3, 5].map(i => Math.round(parseInt(hex.substr(i, 2), 16) * k)
-    .toString(16).padStart(2, '0')).join('');
-  const top = c[1], deep = c[0], dark = shade(c[0], .72);
+  const dark = c[0], light = c[1], mid = c[2], rib = c[3];
+  // 金屬漸層：亮、中、暗交錯，模擬拋光金屬的反光
+  const metal = (gid, x1, y1, x2, y2) => `<linearGradient id="${gid}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}">
+      <stop offset="0" stop-color="${light}"/><stop offset=".22" stop-color="${mid}"/>
+      <stop offset=".45" stop-color="${dark}"/><stop offset=".62" stop-color="${light}"/>
+      <stop offset=".8" stop-color="${mid}"/><stop offset="1" stop-color="${dark}"/></linearGradient>`;
+  // 環狀小圓點（模擬獎章壓紋）
+  const dots = Array.from({ length:28 }, (_, k) => {
+    const a = k * 2 * Math.PI / 28;
+    return `<circle cx="${(CX + 30.5 * Math.cos(a)).toFixed(1)}" cy="${(CY + 30.5 * Math.sin(a)).toFixed(1)}" r="1.05"/>`;
+  }).join('');
+  const star = (x, y, r) => {
+    const p = Array.from({ length:10 }, (_, k) => {
+      const a = -Math.PI / 2 + k * Math.PI / 5, rr = k % 2 ? r * .45 : r;
+      return (x + rr * Math.cos(a)).toFixed(1) + ',' + (y + rr * Math.sin(a)).toFixed(1);
+    }).join(' ');
+    return `<polygon points="${p}"/>`;
+  };
+  const D = TIER_DECO[idx];
+  const sc = D ? D.s : 1, GX = 60, GY = 56;
+  // 桂冠：沿圓弧排列葉片，左枝畫好後鏡射成右枝
+  let laurel = '', topStars = '', banner = '', rays = '';
+  if(D){
+    const R = 50 * sc + 7, leaf = 'M0 0 Q4.5 -3 10 0 Q4.5 3 0 0Z';
+    let leaves = '', a0 = 112, step = 12.5;
+    const pt = (a, r) => [GX + r * Math.cos(a * Math.PI / 180), GY + r * Math.sin(a * Math.PI / 180)];
+    let stem = 'M' + pt(a0, R).map(v => v.toFixed(1)).join(' ');
+    for(let a = a0; a <= a0 + D.span; a += step){
+      const [x, y] = pt(a, R), tan = a + 90;
+      leaves += `<path d="${leaf}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${(tan - 38).toFixed(0)})"/>`
+              + `<path d="${leaf}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${(tan + 34).toFixed(0)})"/>`;
+      stem += ' L' + [x, y].map(v => v.toFixed(1)).join(' ');
+    }
+    const [tx, ty] = pt(a0 + D.span + 4, R);
+    leaves += `<path d="${leaf}" transform="translate(${tx.toFixed(1)} ${ty.toFixed(1)}) rotate(${(a0 + D.span + 94).toFixed(0)})"/>`;
+    const branch = `<path d="${stem}" fill="none" stroke="${dark}" stroke-width="1.4" stroke-linecap="round"/>`
+                 + `<g fill="url(#${id}h)" stroke="${dark}" stroke-width=".5">${leaves}</g>`;
+    laurel = `<g>${branch}</g><g transform="translate(120 0) scale(-1 1)">${branch}</g>`;
+    if(D.stars){
+      const top = GY - 50 * sc, n = D.stars, gap = n === 5 ? 9 : 10;
+      for(let k = 0; k < n; k++){
+        const off = k - (n - 1) / 2, x = 60 + off * gap, y = top - 4 + Math.abs(off) * 2.2;
+        topStars += star(x, y, k === (n - 1) / 2 ? 4 : 3.2);
+      }
+      topStars = `<g fill="url(#${id}h)" stroke="${dark}" stroke-width=".5">${topStars}</g>`;
+    }
+    if(D.banner){
+      const y = GY + 50 * sc - 12;
+      banner = `<g stroke="${dark}" stroke-width=".7" stroke-linejoin="round">
+        <path d="M18 ${y + 3} L28 ${y} L28 ${y + 12} L18 ${y + 15} L22 ${y + 9} Z" fill="${rib}"/>
+        <path d="M102 ${y + 3} L92 ${y} L92 ${y + 12} L102 ${y + 15} L98 ${y + 9} Z" fill="${rib}"/>
+        <path d="M26 ${y - 2} Q60 ${y + 4} 94 ${y - 2} L94 ${y + 10} Q60 ${y + 16} 26 ${y + 10} Z" fill="url(#${id}m)"/>
+      </g>
+      <text x="60" y="${y + 10.2}" text-anchor="middle" font-size="8.5" font-weight="800" letter-spacing="2"
+            font-family="'Noto Sans TC','Microsoft JhengHei',sans-serif" fill="#fff" stroke="${dark}" stroke-width="1.6" paint-order="stroke">${D.banner}</text>`;
+    }
+    if(D.rays){
+      // 第 10 級：背後柔光與細長光芒
+      rays = `<circle cx="60" cy="${GY}" r="56" fill="url(#${id}l)"/><g fill="${light}" opacity=".55">` + Array.from({ length:24 }, (_, k) => {
+        const a = k * Math.PI / 12, w = .035, r = k % 2 ? 50 : 58;
+        return `<path d="M${(60 + 30 * Math.cos(a - w * 3)).toFixed(1)} ${(GY + 30 * Math.sin(a - w * 3)).toFixed(1)} L${(60 + r * Math.cos(a)).toFixed(1)} ${(GY + r * Math.sin(a)).toFixed(1)} L${(60 + 30 * Math.cos(a + w * 3)).toFixed(1)} ${(GY + 30 * Math.sin(a + w * 3)).toFixed(1)} Z"/>`;
+      }).join('') + `</g>`;
+    }
+  }
   return `<svg xmlns="http://www.w3.org/2000/svg" class="badge ${earned ? '' : 'off'}" width="${size}" height="${size}" viewBox="0 0 120 120" aria-label="${CONFIG.tiers[idx].name}徽章">
   <defs>
-    <linearGradient id="${id}r" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff6e0"/><stop offset=".35" stop-color="${c[2]}"/><stop offset="1" stop-color="${deep}"/></linearGradient>
-    <linearGradient id="${id}b" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${top}"/><stop offset="1" stop-color="${deep}"/></linearGradient>
-    <linearGradient id="${id}k" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${idx === 9 ? '#ffcf4a' : deep}"/><stop offset="1" stop-color="${idx === 9 ? '#1f8fd6' : dark}"/></linearGradient>
-    <clipPath id="${id}c"><polygon points="${poly(41)}"/></clipPath>
+    ${metal(id + 'm', 0, 0, 1, 1)}
+    ${metal(id + 'n', 1, 1, 0, 0)}
+    ${metal(id + 't', 0, 0, 0, 1)}
+    <radialGradient id="${id}e" cx=".42" cy=".32" r=".78">
+      <stop offset="0" stop-color="#4a4d55"/><stop offset=".55" stop-color="#1c1e24"/><stop offset="1" stop-color="#070809"/></radialGradient>
+    <linearGradient id="${id}r" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="${rib}"/><stop offset=".5" stop-color="${rib}" stop-opacity=".82"/><stop offset="1" stop-color="${rib}"/></linearGradient>
+    <linearGradient id="${id}g" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <radialGradient id="${id}l"><stop offset=".45" stop-color="${light}" stop-opacity=".55"/><stop offset="1" stop-color="${light}" stop-opacity="0"/></radialGradient>
+    <linearGradient id="${id}h" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="${light}"/><stop offset=".5" stop-color="${mid}"/><stop offset=".75" stop-color="${light}"/><stop offset="1" stop-color="${mid}"/></linearGradient>
   </defs>
-  <ellipse cx="60" cy="112" rx="34" ry="5" fill="rgba(0,0,0,.25)"/>
-  <polygon points="${poly(50)}" fill="url(#${id}r)" stroke="${c[2]}" stroke-width="5" stroke-linejoin="round"/>
-  <polygon points="${poly(41)}" fill="#ffffff"/>
-  <polygon points="${poly(41)}" fill="none" stroke="#fff" stroke-width="2" opacity=".9"/>
-  <g clip-path="url(#${id}c)">
-    <polygon points="0,0 120,0 120,8 0,40" fill="url(#${id}b)" opacity=".9"/>
-    <polygon points="0,108 120,76 120,120 0,120" fill="url(#${id}b)" opacity=".9"/>
-    <line x1="0" y1="47" x2="120" y2="15" stroke="${c[2]}" stroke-width="2.2"/>
-    <line x1="0" y1="101" x2="120" y2="69" stroke="${c[2]}" stroke-width="2.2"/>
-    <ellipse cx="40" cy="24" rx="28" ry="10" fill="#fff" opacity=".45" transform="rotate(-16 40 24)"/>
+  ${rays}${laurel}
+  <g transform="translate(${GX} ${GY}) scale(${sc}) translate(${-GX} ${-GY})">
+  <ellipse cx="60" cy="115" rx="30" ry="3.5" fill="rgba(0,0,0,.22)"/>
+  <g stroke="${dark}" stroke-width=".8" stroke-linejoin="round">
+    <path d="M41 72 L24 113 L34.5 108 L40 118.5 L57 80 Z" fill="url(#${id}r)"/>
+    <path d="M79 72 L96 113 L85.5 108 L80 118.5 L63 80 Z" fill="url(#${id}r)"/>
+    <path d="M41 72 L24 113" stroke="url(#${id}t)" stroke-width="1.6" fill="none"/>
+    <path d="M79 72 L96 113" stroke="url(#${id}t)" stroke-width="1.6" fill="none"/>
   </g>
-  <g>
-    <path d="M34 50 L46 60 L60 40 L74 60 L86 50 L82 78 L38 78 Z" fill="url(#${id}k)" stroke="#fff" stroke-width="3" stroke-linejoin="round"/>
-    <rect x="37" y="80" width="46" height="7" rx="2" fill="url(#${id}k)" stroke="#fff" stroke-width="2"/>
-    <circle cx="34" cy="46" r="3.6" fill="${c[2]}" stroke="#fff" stroke-width="1.5"/>
-    <circle cx="60" cy="35" r="3.6" fill="${c[2]}" stroke="#fff" stroke-width="1.5"/>
-    <circle cx="86" cy="46" r="3.6" fill="${c[2]}" stroke="#fff" stroke-width="1.5"/>
-    <text x="60" y="72" text-anchor="middle" font-size="17" font-weight="800" fill="#fff" stroke="${dark}" stroke-width="1.5" paint-order="stroke" font-family="Arial,sans-serif">${idx + 1}</text>
+  <polygon points="${poly(50)}" fill="url(#${id}m)" stroke="${dark}" stroke-width="1" stroke-linejoin="round"/>
+  <polygon points="${poly(45.5)}" fill="url(#${id}n)" stroke-linejoin="round"/>
+  <circle cx="${CX}" cy="${CY}" r="40" fill="url(#${id}m)" stroke="${dark}" stroke-width=".8"/>
+  <circle cx="${CX}" cy="${CY}" r="35.5" fill="url(#${id}e)" stroke="${dark}" stroke-width="1.2"/>
+  <circle cx="${CX}" cy="${CY}" r="34.2" fill="none" stroke="url(#${id}t)" stroke-width=".9" opacity=".85"/>
+  <g fill="url(#${id}h)" opacity=".9">${dots}</g>
+  <path d="M49 27 L53 30.5 L56 25 L60 29.5 L64 25 L67 30.5 L71 27 L69.5 34 L50.5 34 Z" fill="url(#${id}h)" stroke="${dark}" stroke-width=".6" stroke-linejoin="round"/>
+  <text x="${CX}" y="${idx >= 9 ? 67 : 68}" text-anchor="middle" font-size="${idx >= 9 ? 29 : 34}" font-weight="900" font-family="Georgia,'Times New Roman',serif"
+        fill="url(#${id}h)" stroke="#000" stroke-width="1.6" paint-order="stroke">${idx + 1}</text>
+  <g fill="url(#${id}h)">${star(52, 75.5, 2.6)}${star(60, 76.5, 3.1)}${star(68, 75.5, 2.6)}</g>
+  <path d="M27 50 A33 33 0 0 1 93 50 Q60 38 27 50 Z" fill="url(#${id}g)" opacity=".28"/>
+  <path d="M22 30 Q34 10 58 6" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" opacity=".55"/>
   </g>
+  ${topStars}${banner}
 </svg>`;
 }
 </script>
