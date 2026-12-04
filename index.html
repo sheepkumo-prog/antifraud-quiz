@@ -713,7 +713,7 @@ function home(){
     const n = BANK.filter(q=>q.type===tp).length;
     const usable = on && n>0;
     return '<button class="main" '+(usable?'':'disabled')+' onclick="startRound(\''+tp+'\')">'
-      + TYPE_NAME[tp] + (on ? '（'+n+' 題）' : '（尚未解鎖）') + '</button>';
+      + TYPE_NAME[tp] + (usable ? '' : '（準備中）') + '</button>';   // 不顯示題庫題數，避免受試者誤以為一次要做完
   }).join('');
 
   const status = reviewer
