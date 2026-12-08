@@ -264,6 +264,16 @@ button.main.small{padding:10px 18px;font-size:.85em;margin-top:14px;}
 .helpbtn{margin-right:10px;}
 .now-post{margin:12px 0;padding:10px 14px;border-radius:10px;border:1px solid #f2b21c;background:rgba(242,178,28,.10);}
 .now-post b{color:#f2b21c;}
+.postbox{margin:0 0 18px;padding:18px 18px 16px;border-radius:12px;border:2px solid #f2b21c;
+  background:rgba(242,178,28,.12);text-align:center;}
+.postbox .big{font-size:1.25em;font-weight:700;line-height:1.5;}
+.postbox .big b{color:#f2b21c;font-size:1.3em;}
+.postbox .pbar{height:14px;border-radius:7px;background:rgba(255,255,255,.12);overflow:hidden;margin:12px 0 8px;}
+.postbox .pbar span{display:block;height:100%;background:linear-gradient(90deg,#f2b21c,#ffd76a);}
+.postbox .sub{font-size:.85em;color:var(--sub);}
+.postbox.ready{border-color:#36b874;background:rgba(54,184,116,.14);}
+.postbox.ready .big b{color:#36b874;}
+.postbox.ready .pbar span{background:linear-gradient(90deg,#36b874,#7ee0a8);}
 </style>
 </head>
 <body>
@@ -581,6 +591,40 @@ async function boot(){
    試用時發現許多受試者只完成前測，不知道要練習滿 POST_TEST_AT 題並完成後測，
    因此在開啟網站時先說明完整的參與流程；右上角「使用說明」可隨時再開啟。
    ------------------------------------------------ */
+/* 通用提示視窗（沿用使用說明的樣式） */
+function showNotice(html, btnText, onClose){
+  const prev = document.activeElement;
+  const ov = document.createElement('div');
+  ov.className = 'guideov';
+  ov.setAttribute('role','dialog'); ov.setAttribute('aria-modal','true');
+  ov.innerHTML = '<div class="guidebox">' + html + '<button class="main" id="noticeOk">' + btnText + '</button></div>';
+  document.body.appendChild(ov);
+  const prevOverflow = document.body.style.overflow;
+  document.body.style.overflow = 'hidden';
+  function close(){ ov.remove(); document.body.style.overflow = prevOverflow;
+    document.removeEventListener('keydown', onKey); try{ prev && prev.focus(); }catch(e){}
+    if(onClose) onClose(); }
+  function onKey(e){ if(e.key === 'Escape') close(); }
+  document.addEventListener('keydown', onKey);
+  const ok = document.getElementById('noticeOk'); ok.onclick = close; ok.focus({ preventScroll:true }); ov.scrollTop = 0;
+}
+
+/* 距離後測的進度框：每回合結束時顯示（尚未完成後測者） */
+function postBoxHtml(){
+  if(A.post) return '';
+  const done = Math.min(P.answered || 0, POST_TEST_AT);
+  const left = Math.max(0, POST_TEST_AT - (P.answered || 0));
+  const pct = Math.round(done / POST_TEST_AT * 100);
+  if(left === 0){
+    return '<div class="postbox ready"><div class="big">已練滿 <b>' + POST_TEST_AT + '</b> 題！</div>'
+      + '<div class="pbar"><span style="width:100%"></span></div>'
+      + '<div class="sub">按下方「前往後測」填寫最後一份問卷（約 5 分鐘），完成後才算完成本次研究。</div></div>';
+  }
+  return '<div class="postbox"><div class="big">已練習 <b>' + done + '</b> / ' + POST_TEST_AT + ' 題<br>再 <b>' + left + '</b> 題就進入後測</div>'
+    + '<div class="pbar"><span style="width:' + pct + '%"></span></div>'
+    + '<div class="sub">練滿 ' + POST_TEST_AT + ' 題後會自動進入後測（約 5 分鐘），完成後測才算完成本次研究。</div></div>';
+}
+
 function showGuide(){
   if(document.querySelector('.guideov')) return;
   const done = P.answered || 0;
@@ -1377,6 +1421,18 @@ async function startRound(type){
     if(data) round.sessionId = data.id;
   }
   await persistProgress();
+  // 前測後第一次進入練習：提醒要練習滿 POST_TEST_AT 題並完成後測（每次開啟網站只提醒一次）
+  if(!reviewer && A.pre && !A.post && (P.answered || 0) === 0 && !window._practiceTipShown){
+    window._practiceTipShown = true;
+    return showNotice(
+      '<h2>開始練習前的提醒</h2>'
+      + '<div class="postbox"><div class="big">請練習滿 <b>' + POST_TEST_AT + '</b> 題</div>'
+      + '<div class="sub">每回合 ' + CONFIG.perRound + ' 題，可以分好幾次完成</div></div>'
+      + '<p>練滿 ' + POST_TEST_AT + ' 題後，網站會<b>自動進入後測</b>（約 5 分鐘）。'
+      + '<b>完成後測才算完成這次研究</b>，你的作答才能用於分析。</p>'
+      + '<p class="muted">每回合結束時都會顯示還差幾題。用同一台手機或電腦回來，會接著上次的進度。</p>',
+      '我知道了，開始練習', nextItem);
+  }
   nextItem();
 }
 function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
@@ -1388,7 +1444,7 @@ function nextItem(){
 
 function renderSingle(q){
   app.innerHTML = `<div class="card">
-    <p class="muted">第 ${round.i+1} / ${round.items.length} 題　·　${TYPE_NAME[q.type]}　·　${q.scenario}</p>
+    <p class="muted">本回合第 ${round.i+1} / ${round.items.length} 題　·　${TYPE_NAME[q.type]}　·　${q.scenario}${A.post ? '' : '　·　累積 ' + Math.min(P.answered||0, POST_TEST_AT) + ' / ' + POST_TEST_AT + ' 題'}</p>
     <h2>${q.stem}</h2>
     ${renderMedia(q.media)}
     <div id="opts">${q.options.map((o,i)=>'<button class="opt" onclick="answerSingle('+i+')">'+o+'</button>').join('')}</div>
@@ -1419,7 +1475,7 @@ async function answerSingle(pick){
 function renderSim(q, r){
   const rd = q.rounds[r];
   app.innerHTML = `<div class="card">
-    <p class="muted">第 ${round.i+1} / ${round.items.length} 題　·　${TYPE_NAME[q.type]}　·　${q.scenario}　·　第 ${r+1} 幕（共 ${q.rounds.length} 幕）</p>
+    <p class="muted">本回合第 ${round.i+1} / ${round.items.length} 題　·　${TYPE_NAME[q.type]}　·　${q.scenario}　·　第 ${r+1} 幕（共 ${q.rounds.length} 幕）${A.post ? '' : '　·　累積 ' + Math.min(P.answered||0, POST_TEST_AT) + ' / ' + POST_TEST_AT + ' 題'}</p>
     <h2>${q.title}</h2>
     ${rd.media ? renderMedia(rd.media)
                : '<div class="chat">'+rd.chat.map(m=>'<div class="msg"><div class="who">'+m.who+'</div>'+m.text+'</div>').join('')+'</div>'}
@@ -1489,13 +1545,13 @@ async function roundEnd(){
   }
   app.innerHTML = `<div class="card">
     <h1>本回合完成</h1>
+    ${reviewer ? '' : postBoxHtml()}
     <p>答對 ${round.correct} 題，正確率 ${rate}%。</p>
     <p>目前累積 <b>${P.score}</b> 分，等級為「${CONFIG.tiers[P.tier_idx].name}」。</p>
-    ${(!A.post && (P.answered||0) >= POST_TEST_AT)
-      ? '<p class="muted">你已完成 '+P.answered+' 題練習。回到首頁時，會請你填寫一份約五分鐘的問卷。</p>' : ''}
-    <button class="main" onclick="home()">回到首頁</button>
+    <button class="main" onclick="home()">${(!A.post && (P.answered||0) >= POST_TEST_AT) ? '前往後測' : '回到首頁，繼續練習'}</button>
     <button class="main ghost" onclick="showCert()">查看證書</button></div>`;
   renderProgress();
+  window.scrollTo(0, 0);   // 回到頁面頂端，讓「還差幾題」的進度框一眼看到
 }
 
 function showCert(){
