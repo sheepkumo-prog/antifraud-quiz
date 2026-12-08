@@ -245,6 +245,25 @@ button.main.small{padding:10px 18px;font-size:.85em;margin-top:14px;}
 .sitefoot .note{margin-top:8px;}
 .sitefoot a{color:#9cc0ff;text-decoration:underline;text-underline-offset:3px;}
 @media (max-width:560px){ .fontctl .lbl{display:none;} .fontctl button{padding:0 9px;font-size:14px;} }
+/* 網站使用說明（開站時跳出，說明需練習 30 題並完成後測） */
+.guideov{position:fixed;inset:0;z-index:9998;background:rgba(2,6,14,.82);overflow:auto;
+  display:flex;align-items:flex-start;justify-content:center;padding:24px 12px;}
+.guidebox{max-width:620px;width:100%;background:#0d1729;border:1px solid var(--line);border-radius:14px;
+  padding:24px 22px;color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.5);margin:auto;}
+.guidebox h2{margin:0 0 8px;}
+.guidebox ol{margin:12px 0;padding-left:0;list-style:none;counter-reset:gstep;}
+.guidebox li{counter-increment:gstep;position:relative;padding:12px 12px 12px 52px;margin:10px 0;
+  border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.03);line-height:1.6;}
+.guidebox li::before{content:counter(gstep);position:absolute;left:12px;top:12px;width:28px;height:28px;
+  border-radius:50%;background:var(--accent);color:#fff;font-weight:700;text-align:center;line-height:28px;font-size:.85em;}
+.guidebox li.key{border-color:#f2b21c;background:rgba(242,178,28,.10);}
+.guidebox li.opt::before{background:#5b6b84;}
+.guidebox .t{font-weight:700;}
+.guidebox .now{margin:12px 0 4px;padding:10px 12px;border-radius:10px;background:var(--accent2);font-weight:700;text-align:center;}
+.guidebox button.main{width:100%;margin-top:14px;}
+.helpbtn{margin-right:10px;}
+.now-post{margin:12px 0;padding:10px 14px;border-radius:10px;border:1px solid #f2b21c;background:rgba(242,178,28,.10);}
+.now-post b{color:#f2b21c;}
 </style>
 </head>
 <body>
@@ -254,6 +273,7 @@ button.main.small{padding:10px 18px;font-size:.85em;margin-top:14px;}
   <div class="hdr">
     <div class="brand" role="link" tabindex="0" title="回首頁" onclick="goHome()" onkeydown="if(event.key==='Enter')goHome()">防詐練習網</div>
     <div class="fontctl" role="group" aria-label="字體大小">
+      <button class="helpbtn" onclick="showGuide()" aria-label="開啟網站使用說明">使用說明</button>
       <span class="lbl">字體大小</span>
       <button data-fs="17" onclick="setFontLevel(17)">小</button>
       <button data-fs="20" onclick="setFontLevel(20)">標準</button>
@@ -553,6 +573,53 @@ async function boot(){
       ? reviewerItems.map(normalize) : FALLBACK_BANK.map(normalize);
   }
   home();
+  // 尚未完成後測者，每次開啟網站都先跳出使用說明（審核者預覽與取消訂閱頁不顯示）
+  if(!reviewer && !A.post) showGuide();
+}
+
+/* ---------------- 網站使用說明 ----------------
+   試用時發現許多受試者只完成前測，不知道要練習滿 POST_TEST_AT 題並完成後測，
+   因此在開啟網站時先說明完整的參與流程；右上角「使用說明」可隨時再開啟。
+   ------------------------------------------------ */
+function showGuide(){
+  if(document.querySelector('.guideov')) return;
+  const done = P.answered || 0;
+  const left = Math.max(0, POST_TEST_AT - done);
+  let now = '';
+  if(A.post) now = '你已完成後測，感謝參與！之後仍可繼續練習。';
+  else if(A.pre) now = '你已練習 ' + done + ' 題，再練習 ' + left + ' 題就會進入後測。';
+  const prev = document.activeElement;
+  const ov = document.createElement('div');
+  ov.className = 'guideov';
+  ov.setAttribute('role','dialog'); ov.setAttribute('aria-modal','true'); ov.setAttribute('aria-labelledby','guideTitle');
+  ov.innerHTML = `
+    <div class="guidebox">
+      <h2 id="guideTitle">網站使用說明</h2>
+      <p>這是一個防詐練習網站，也是一份碩士論文研究。完整參與需完成以下前 4 個步驟，
+         <b>做完第 4 步的後測，才算完成這次研究</b>，你的作答才能用於分析。</p>
+      <ol>
+        <li><span class="t">填寫基本資料</span>（約 1 分鐘）<br>年齡層、性別、教育程度等，不需要姓名或電話。</li>
+        <li><span class="t">前測</span>（約 3 分鐘）<br>6 題詐騙辨識題和幾題問卷，不會顯示對錯。</li>
+        <li class="key"><span class="t">練習 ${POST_TEST_AT} 題</span>（每回合 5 題，可分好幾次完成）<br>
+            答對加 ${CONFIG.gain} 分、答錯扣 ${Math.abs(CONFIG.loss)} 分，分數累積到門檻就能升級並下載證書。
+            用同一台手機或電腦回來，會接著上次的進度。</li>
+        <li class="key"><span class="t">後測</span>（約 5 分鐘）<br>練習滿 ${POST_TEST_AT} 題時會自動出現，內容和前測類似，另加幾題使用感受問卷。</li>
+        <li class="opt"><span class="t">追蹤測驗（自由參加）</span><br>完成後測 14 天後再回來，會有一份約 3 分鐘的簡短測驗。</li>
+      </ol>
+      ${now ? '<div class="now">' + now + '</div>' : ''}
+      <p class="muted">進度存在目前這台裝置的瀏覽器中。若會換手機或瀏覽器，可在首頁設定 4 位數 PIN 以便找回進度。
+         右上角「使用說明」可以隨時再打開這份說明。</p>
+      <button class="main" id="guideOk">我知道了，開始</button>
+    </div>`;
+  document.body.appendChild(ov);
+  const prevOverflow = document.body.style.overflow;
+  document.body.style.overflow = 'hidden';
+  function close(){ ov.remove(); document.body.style.overflow = prevOverflow;
+    document.removeEventListener('keydown', onKey); try{ prev && prev.focus(); }catch(e){} }
+  function onKey(e){ if(e.key === 'Escape') close(); }
+  document.addEventListener('keydown', onKey);
+  ov.addEventListener('click', e => { if(e.target === ov) close(); });
+  const ok = document.getElementById('guideOk'); ok.onclick = close; ok.focus({ preventScroll:true }); ov.scrollTop = 0;
 }
 
 function normalize(r){
@@ -749,7 +816,7 @@ function home(){
       + arr.map(a=>'<option>'+a+'</option>').join('') + '</select>';
     app.innerHTML = `
       <div class="card">
-        <h1>開始之前（第 1 步，共 2 步）</h1>
+        <h1>第 1 步（共 4 步）：基本資料</h1>
         <p>請先填寫四項基本資料。這些資料僅用於研究分析，不會用來識別任何個人，
            也不會與你的作答內容以外的資訊連結。</p>
         <label>年齡層${sel('ageSel', AGE_GROUPS)}</label>
@@ -793,7 +860,7 @@ function home(){
       <p>答對加 ${CONFIG.gain} 分，答錯扣 ${Math.abs(CONFIG.loss)} 分。分數累積到門檻就能取得防詐意識分級證書，
          已取得的等級不會因為後來答錯而被收回。</p>
       ${A.post ? '<p class="muted">你已完成本次研究的所有測驗，感謝參與。之後仍可繼續練習。</p>'
-               : '<p class="muted">已練習 '+(P.answered||0)+' 題。再練習 '+toPost+' 題後，會請你填寫一份簡短的問卷。</p>'}
+               : '<p class="now-post">已練習 <b>'+(P.answered||0)+'</b> 題，再練習 <b>'+toPost+'</b> 題就會進入後測（約 5 分鐘）。完成後測才算完成本次研究。</p>'}
       ${reviewHtml()}
       <div class="row">${typeBtns}</div>
       <button class="main ghost" onclick="showCert()">查看我的證書</button>
@@ -849,16 +916,16 @@ async function saveProfile(){
 
 const PHASE_META = {
   pre: {
-    title: '開始之前（第 2 步，共 2 步）',
+    title: '第 2 步（共 4 步）：前測',
     intro: '在開始練習之前，想先了解你現在會怎麼判斷可疑的訊息。這份問卷沒有及格與不及格，'
          + '作答結果不會顯示對錯，也不會影響練習分數。大約需要三分鐘。',
-    done:  '謝謝你，接下來就可以開始練習了。'
+    done:  '謝謝你！接下來是第 3 步：練習 30 題（每回合 5 題，可分好幾次完成），練滿後會自動進入第 4 步後測。'
   },
   post: {
-    title: '練習成果回饋',
+    title: '第 4 步（共 4 步）：後測',
     intro: '你已經完成一段練習。以下的問題用來了解練習前後的變化，以及你對這個網站的看法。'
          + '第三部分請依你實際的感受作答，不需要顧慮好聽與否。大約需要五分鐘。',
-    done:  '謝謝你完成這份問卷，你的回答對這項研究很有幫助。之後仍然可以繼續練習與累積分數。'
+    done:  '謝謝你完成後測，你已完成本次研究，你的回答對這項研究很有幫助。之後仍然可以繼續練習與累積分數。'
   },
   followup: {
     title: '追蹤小測驗',
